@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bucket 18k — Jauge de progression</title>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --panel: #171a2b;
+      --muted: #8a90a6;
+      --text: #f4f7ff;
+      --accent: #7c5cff;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --radius: 16px;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", sans-serif;
+      color: var(--text);
+      background: radial-gradient(900px 600px at 20% -10%, #223 0%, transparent 60%),
+                  radial-gradient(800px 600px at 100% 10%, #203 0%, transparent 55%),
+                  var(--bg);
+    }
+    .app {
+      max-width: 880px;
+      margin: 0 auto;
+    }
+    .card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      backdrop-filter: blur(6px);
+    }
+    h1 {
+      font-size: 24px;
+      margin: 0 0 8px 0;
+      letter-spacing: 0.2px;
+    }
+    p.sub {
+      margin: 0 0 16px 0;
+      color: var(--muted);
+    }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; }
+    .col { flex: 1 1 220px; }
+    .stat {
+      display: grid;
+      gap: 6px;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .stat label { color: var(--muted); font-size: 12px; }
+    .stat .value { font-size: 22px; font-weight: 700; }
+    .progress {
+      margin: 18px 0 10px 0;
+      width: 100%;
+      height: 22px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress > .bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 360ms ease;
+    }
+    .progress .pct {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      color: #e9ecff;
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    @media (max-width: 720px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="number"], input[type="text"] {
+      width: 160px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(15, 18, 32, 0.8);
+      color: var(--text);
+      outline: none;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none; margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.04));
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      transition: transform 0.08s ease, background 0.2s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn.primary { border-color: rgba(124,92,255,0.6); }
+    .btn.ghost { background: rgba(255,255,255,0.04); }
+    .btn.warn { border-color: rgba(245, 158, 11, 0.5); }
+    .btn.danger { border-color: rgba(239, 68, 68, 0.5); }
+    .quick {
+      display: flex; gap: 10px; flex-wrap: wrap;
+    }
+    .history {
+      display: grid; gap: 8px; max-height: 220px; overflow: auto;
+      padding-right: 6px;
+    }
+    .tx {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .tx .amt { font-weight: 700; }
+    .tx .date { color: var(--muted); font-size: 12px; }
+    .small { font-size: 12px; color: var(--muted); }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+    .goal-inline {
+      display: inline-flex; gap: 8px; align-items: center;
+    }
+    .goal-inline input {
+      width: 120px;
+    }
+    .link {
+      color: #a6b5ff; text-decoration: underline; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Bucket objectif <span id="goalLabel">18 000</span> €</h1>
+      <p class="sub">Ajoute des montants (ex : 100) pour remplir la jauge. Les données sont enregistrées automatiquement dans ce navigateur.</p>
+
+      <div class="row">
+        <div class="col">
+          <div class="stat">
+            <label>Total accumulé</label>
+            <div class="value" id="total">0 €</div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="stat">
+            <label>Reste à atteindre</label>
+            <div class="value" id="remaining">18 000 €</div>
+          </div>
+        </div>
+        <div class="col">
+          <div class="stat">
+            <label>Objectif</label>
+            <div class="value goal-inline">
+              <input id="goalInput" type="number" min="1" step="1" value="18000" />
+              <button id="saveGoal" class="btn primary">Mettre à jour</button>
+            </div>
+            <div class="hint">Astuce : tu peux modifier l'objectif à tout moment.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress" aria-label="Progression vers l'objectif">
+        <div class="bar" id="bar"></div>
+        <div class="pct" id="pct">0%</div>
+      </div>
+
+      <div class="controls">
+        <div class="panel">
+          <div class="input-row">
+            <input id="amount" type="number" placeholder="Montant (ex : 100)" />
+            <button id="add" class="btn primary">Ajouter</button>
+            <button id="undo" class="btn warn">Annuler dernier</button>
+            <button id="reset" class="btn danger">Réinitialiser</button>
+          </div>
+          <div class="quick">
+            <button class="btn ghost q" data-v="100">+100</button>
+            <button class="btn ghost q" data-v="250">+250</button>
+            <button class="btn ghost q" data-v="500">+500</button>
+            <button class="btn ghost q" data-v="1000">+1 000</button>
+            <button class="btn ghost q" data-v="2000">+2 000</button>
+          </div>
+          <p class="hint">Tu peux aussi saisir un nombre négatif pour corriger une saisie (ex: <code>-100</code>).</p>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="gap:10px; flex-wrap:nowrap; align-items:center;">
+            <div style="flex:1;">
+              <strong>Historique des apports</strong>
+              <div class="small">Clique “Annuler dernier” pour revenir en arrière.</div>
+            </div>
+            <div>
+              <button id="export" class="btn ghost">Exporter JSON</button>
+              <label class="btn ghost" for="importFile" style="cursor:pointer;">Importer</label>
+              <input id="importFile" type="file" accept="application/json" style="display:none;" />
+            </div>
+          </div>
+          <div class="history" id="history"></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="small" style="margin-top:14px;">
+      💾 Stockage local (navigateur). Pour synchroniser entre appareils, héberge ce fichier (GitHub Pages / Netlify) et utilise le même navigateur connecté.
+      <br />
+      ℹ️ Intégration Miro : insère-le en <em>embed</em> (lien https) dans un frame — la jauge restera interactive.
+    </p>
+  </div>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+    const fmt = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+
+    const STORAGE_KEY = "bucket18k_state_v1";
+
+    const state = {
+      goal: 18000,
+      tx: [] // {amount: number, at: number}
+    };
+
+    // Load
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.goal === "number") state.goal = Math.max(1, Math.floor(parsed.goal));
+        if (Array.isArray(parsed.tx)) state.tx = parsed.tx.filter(t => typeof t.amount === "number" && typeof t.at === "number");
+      }
+    } catch (e) {
+      console.warn("Storage parse error", e);
+    }
+
+    // Elements
+    const goalInput = el("goalInput");
+    const goalLabel = el("goalLabel");
+    const totalEl = el("total");
+    const remainingEl = el("remaining");
+    const bar = el("bar");
+    const pct = el("pct");
+    const amountInput = el("amount");
+    const historyEl = el("history");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function sum() {
+      return state.tx.reduce((a, t) => a + t.amount, 0);
+    }
+
+    function updateUI() {
+      goalInput.value = state.goal;
+      goalLabel.textContent = fmt(state.goal);
+      const total = sum();
+      totalEl.textContent = fmt(total) + " €";
+      const remain = Math.max(0, state.goal - total);
+      remainingEl.textContent = fmt(remain) + " €";
+      const p = Math.max(0, Math.min(1, total / state.goal));
+      bar.style.width = (p * 100).toFixed(2) + "%";
+      pct.textContent = Math.round(p * 100) + "%";
+
+      // History render
+      historyEl.innerHTML = "";
+      [...state.tx].reverse().forEach((t) => {
+        const div = document.createElement("div");
+        div.className = "tx";
+        const d = new Date(t.at);
+        div.innerHTML = `
+          <span class="amt">${t.amount >= 0 ? "+" : ""}${fmt(t.amount)} €</span>
+          <span class="date">${d.toLocaleDateString('fr-FR')} ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+        `;
+        historyEl.appendChild(div);
+      });
+    }
+
+    function add(amount) {
+      if (!isFinite(amount)) return;
+      if (amount === 0) return;
+      state.tx.push({ amount: Math.round(amount), at: Date.now() });
+      save();
+      updateUI();
+    }
+
+    // Event bindings
+    document.querySelectorAll(".q").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const v = Number(btn.getAttribute("data-v"));
+        add(v);
+      });
+    });
+
+    el("add").addEventListener("click", () => {
+      const v = Number(amountInput.value);
+      if (!isFinite(v) || v === 0) return;
+      add(v);
+      amountInput.value = "";
+      amountInput.focus();
+    });
+
+    amountInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") el("add").click();
+    });
+
+    el("undo").addEventListener("click", () => {
+      state.tx.pop();
+      save();
+      updateUI();
+    });
+
+    el("reset").addEventListener("click", () => {
+      const ok = confirm("Réinitialiser l'historique et remettre le total à 0 ?");
+      if (!ok) return;
+      state.tx = [];
+      save();
+      updateUI();
+    });
+
+    el("saveGoal").addEventListener("click", () => {
+      const g = Number(goalInput.value);
+      if (!isFinite(g) || g <= 0) return alert("Objectif invalide");
+      state.goal = Math.floor(g);
+      save();
+      updateUI();
+    });
+
+    // Export / Import
+    el("export").addEventListener("click", () => {
+      const data = JSON.stringify(state, null, 2);
+      const blob = new Blob([data], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "bucket_state.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    el("importFile").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (typeof data.goal === "number") state.goal = Math.max(1, Math.floor(data.goal));
+          if (Array.isArray(data.tx)) state.tx = data.tx.filter(t => typeof t.amount === "number" && typeof t.at === "number");
+          save();
+          updateUI();
+        } catch (err) {
+          alert("Fichier invalide.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    // Init
+    updateUI();
+  </script>
+</body>
+</html>
